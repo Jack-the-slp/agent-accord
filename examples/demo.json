@@ -1,0 +1,7 @@
+{
+  "agents": {
+    "builder": {"argv": ["python", "examples/demo_agent.py", "builder"]},
+    "reviewer": {"argv": ["python", "examples/demo_agent.py", "reviewer"]}
+  },
+  "executor": "builder"
+}
