@@ -57,10 +57,14 @@ Use trusted commands and a disposable worktree for execution. Set the provider's
 
 ## How it works
 
-1. **Discuss** agents submit independent proposals.
-2. **Agree** one agent drafts or revises the plan. Every agent, including the drafter, votes on the exact plan hashed with SHA-256. A failed vote carries an explanation into the next round.
-3. **Execute** with `--execute`, one designated agent makes changes in the project. Execution starts only after unanimous approval.
-4. **Review** the other agents check the real result. Rejected reviews go back to the executor as repair instructions. Review stops at the attempt limit or when all reviewers pass.
+| Terminal stage | What happens |
+| --- | --- |
+| `[1/4 Discuss]` · 讨论 | Agents submit independent proposals. |
+| `[2/4 Agree]` · 达成共识 | Draft, vote and revise within the round limit. Every agent, including the drafter, votes on the same SHA-256 version of the plan. |
+| `[3/4 Execute]` · 执行 | With `--execute`, the designated agent implements the unanimously approved plan. |
+| `[4/4 Review]` · 审查 | Peers check the actual result. Rejected reviews return to stage 3 for fixes until all peers pass or the attempt limit is reached. |
+
+The terminal also shows the round or attempt number, the active agent, and whether there were objections or review findings. The report contains the details.
 
 `--rounds` defaults to 3, `--attempts` to 2, and `--timeout` to 180 seconds per call. No agreement, incomplete execution, and failed review have explicit final statuses. Exit code 0 means agreement in planning mode or a passed review in execution mode. Exit code 2 reports an unresolved outcome, and 1 reports an agent error or interruption.
 

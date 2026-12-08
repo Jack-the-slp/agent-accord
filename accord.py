@@ -50,7 +50,6 @@ def call_agent(name, spec, phase, inputs, cwd, timeout):
         ),
         "phase": phase, **inputs,
     }
-    print(f"{phase:10} {name}", file=sys.stderr, flush=True)
     try:
         argv = spec.get("execute_argv", spec["argv"]) if phase == "execute" else spec["argv"]
         result = subprocess.run(
@@ -82,10 +81,11 @@ def require_text(reply, field, name):
     return value.strip()
 
 
-def workflow(config, task, report, ask, rounds, attempts, execute):
+def workflow(config, task, report, ask, rounds, attempts, execute, progress):
     agents = list(config["agents"])
     proposals = report["proposals"]
     for agent in agents:
+        progress(f"[1/4 Discuss] {agent}: proposing a plan")
         reply = ask(agent, "discuss", {
             "task": task,
             "requirement": "Propose a concrete plan with acceptance checks as JSON: {\"proposal\":\"...\"}.",
@@ -95,6 +95,7 @@ def workflow(config, task, report, ask, rounds, attempts, execute):
     previous = None
     for number in range(1, rounds + 1):
         editor = agents[(number - 1) % len(agents)]
+        progress(f"[2/4 Agree] Round {number}/{rounds} - {editor}: drafting the candidate")
         reply = ask(editor, "revise", {
             "task": task, "proposals": proposals if previous is None else {},
             "previous_round": previous,
@@ -105,6 +106,7 @@ def workflow(config, task, report, ask, rounds, attempts, execute):
         current = {"round": number, "editor": editor, "plan_id": plan_id, "plan": plan, "votes": {}}
         report["rounds"].append(current)
         for agent in agents:
+            progress(f"[2/4 Agree] Round {number}/{rounds} - {agent}: voting on {plan_id[:12]}")
             vote = ask(agent, "agree", {
                 "task": task, "plan_id": plan_id, "plan": plan,
                 "requirement": (
@@ -120,19 +122,26 @@ def workflow(config, task, report, ask, rounds, attempts, execute):
             }
         if all(vote["approve"] for vote in current["votes"].values()):
             report["agreement"] = {"plan_id": plan_id, "plan": plan}
+            progress(f"[2/4 Agree] Approved by all {len(agents)} agents: {plan_id[:12]}")
             break
+        rejected = [agent for agent, vote in current["votes"].items() if not vote["approve"]]
+        progress(f"[2/4 Agree] Objections from {', '.join(rejected)}; details in the report")
         previous = current
     else:
         report["status"] = "no_agreement"
+        progress("[Stop] Round limit reached without unanimous agreement. Execution did not start.")
         return
 
     report["status"] = "agreed"
     if not execute:
+        progress("[Stop] Planning complete. Execution and review require --execute.")
         return
 
     executor = config["executor"]
     feedback = {}
     for number in range(1, attempts + 1):
+        action = "applying review fixes" if feedback else "implementing the approved plan"
+        progress(f"[3/4 Execute] Attempt {number}/{attempts} - {executor}: {action}")
         result = ask(executor, "execute", {
             "task": task, "plan_id": plan_id, "plan": plan, "review_feedback": feedback,
             "requirement": (
@@ -149,8 +158,10 @@ def workflow(config, task, report, ask, rounds, attempts, execute):
         report["attempts"].append(attempt)
         if not attempt["completed"]:
             report["status"] = "execution_blocked"
+            progress("[Stop] The executor reported incomplete work. Review did not start for this attempt.")
             return
         for reviewer in (agent for agent in agents if agent != executor):
+            progress(f"[4/4 Review] Attempt {number}/{attempts} - {reviewer}: checking the deliverable")
             reply = ask(reviewer, "review", {
                 "task": task, "plan_id": plan_id, "plan": plan, "execution": attempt["summary"],
                 "requirement": (
@@ -171,7 +182,9 @@ def workflow(config, task, report, ask, rounds, attempts, execute):
         if not feedback:
             report["status"] = "review_passed"
             return
+        progress(f"[4/4 Review] Findings from {', '.join(feedback)}; details in the report")
     report["status"] = "review_failed"
+    progress("[Stop] Attempt limit reached with unresolved review findings.")
 
 
 def read_config(path, execute):
@@ -220,9 +233,12 @@ def main():
     def ask(name, phase, inputs):
         return call_agent(name, config["agents"][name], phase, inputs, args.project.resolve(), args.timeout)
 
+    def progress(message):
+        print(message, file=sys.stderr, flush=True)
+
     with output:
         try:
-            workflow(config, task, report, ask, args.rounds, args.attempts, args.execute)
+            workflow(config, task, report, ask, args.rounds, args.attempts, args.execute, progress)
         except AccordError as error:
             report.update(status="error", error=str(error))
         except KeyboardInterrupt:

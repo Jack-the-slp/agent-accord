@@ -6,7 +6,7 @@ from accord import AccordError, cli_result, workflow
 
 
 class WorkflowTests(unittest.TestCase):
-    def run_case(self, *, dissent=False, wrong_id=False, review_failures=0, blocked=False, execute=True):
+    def run_case(self, *, dissent=False, wrong_id=False, review_failures=0, blocked=False, execute=True, progress=None):
         config = {"agents": {"a": {}, "b": {}}, "executor": "a"}
         report = {"proposals": {}, "rounds": [], "attempts": []}
         calls = []
@@ -31,7 +31,7 @@ class WorkflowTests(unittest.TestCase):
                 "findings": "Verify the file contents",
             }
 
-        workflow(config, "Create a file", report, ask, 2, 2, execute)
+        workflow(config, "Create a file", report, ask, 2, 2, execute, progress or (lambda _: None))
         return report, calls
 
     def test_agreement_only(self):
@@ -52,7 +52,8 @@ class WorkflowTests(unittest.TestCase):
             self.run_case(wrong_id=True)
 
     def test_independent_review_and_retry(self):
-        report, calls = self.run_case(review_failures=1)
+        progress = []
+        report, calls = self.run_case(review_failures=1, progress=progress.append)
         self.assertEqual(report["status"], "review_passed")
         self.assertEqual(len(report["attempts"]), 2)
         self.assertEqual(
@@ -61,6 +62,11 @@ class WorkflowTests(unittest.TestCase):
         second_execution = [data for _, phase, data in calls if phase == "execute"][1]
         self.assertEqual(second_execution["review_feedback"], {"b": "Verify the file contents"})
         self.assertEqual(second_execution["plan_id"], report["agreement"]["plan_id"])
+        stages = [line.split("]", 1)[0] + "]" for line in progress]
+        self.assertEqual(list(dict.fromkeys(stages)), [
+            "[1/4 Discuss]", "[2/4 Agree]", "[3/4 Execute]", "[4/4 Review]",
+        ])
+        self.assertTrue(any("applying review fixes" in line for line in progress))
 
     def test_blocked_execution_skips_review(self):
         report, calls = self.run_case(blocked=True)
