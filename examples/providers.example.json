@@ -1,0 +1,10 @@
+{
+  "agents": {
+    "Qoder CN": {"provider": "qoder-cn", "can_execute": true},
+    "WorkBuddy AI": {"provider": "workbuddy", "can_execute": true},
+    "Claude Code": {"provider": "claude", "can_execute": true},
+    "豆包": {"provider": "doubao"},
+    "Hermes": {"provider": "hermes"},
+    "OpenCode": {"provider": "opencode", "can_execute": true}
+  }
+}

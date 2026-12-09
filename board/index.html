@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>运行看板 · Agent Accord</title>
+  <link rel="stylesheet" href="/board.css">
+  <script defer src="/board.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">A</span><span>Agent Accord</span></div>
+    <div class="side-actions">
+      <button class="providers-link" id="providers-button" type="button">新建协作 · 选择 Agent</button>
+      <button class="demo-link" id="demo-button" type="button">运行离线演示</button>
+    </div>
+    <section class="side-section" aria-labelledby="history-title">
+      <h2 id="history-title">运行记录</h2>
+      <nav id="runs" aria-label="运行记录"></nav>
+    </section>
+  </aside>
+  <main>
+    <header class="top">
+      <h1>运行看板</h1>
+      <span id="connection" class="connection" role="status">正在连接</span>
+    </header>
+    <p id="start-feedback" class="start-feedback" role="status" hidden></p>
+    <section id="empty" class="empty">
+      <h2>等待一场协作</h2>
+      <p>点「新建协作」连接本机 Agent，或点「运行离线演示」体验完整流程。</p>
+    </section>
+    <section id="run" hidden aria-labelledby="run-title">
+      <header class="run-heading">
+        <div><h2 id="run-title"></h2><span id="run-time"></span></div>
+        <span id="status" class="badge"></span>
+      </header>
+      <ol id="steps" class="steps" aria-label="执行阶段"></ol>
+      <div class="run-next">
+        <p id="run-summary" class="run-summary"></p>
+        <div class="run-actions">
+          <a class="secondary agent-jump" href="#agents-title">查看 Agent 进度</a>
+          <a id="export-link" class="secondary" download>下载协作记录</a>
+          <button id="reuse-button" class="secondary" type="button" hidden>沿用设置再讨论</button>
+          <button id="stop-button" class="secondary" type="button" hidden>停止协作</button>
+        </div>
+      </div>
+      <p id="recovery-note" class="recovery-note" hidden></p>
+      <p id="stop-feedback" class="feedback stop-feedback" role="status" hidden></p>
+      <div class="content">
+        <section class="panel conversation" aria-labelledby="chat-title">
+          <div class="panel-header chat-header">
+            <h3 id="chat-title">实时讨论与回复</h3>
+            <div class="filters">
+              <label class="sr-only" for="phase-filter">筛选阶段</label>
+              <select id="phase-filter"></select>
+              <label class="sr-only" for="agent-filter">筛选 Agent</label>
+              <select id="agent-filter"></select>
+            </div>
+          </div>
+          <div id="messages" class="messages"></div>
+        </section>
+        <div class="details">
+          <section class="panel plan-panel" id="plan-panel" hidden aria-labelledby="plan-title">
+            <div class="panel-header"><h3 id="plan-title">已达成的方案</h3></div>
+            <div class="panel-body">
+              <label id="round-picker" class="round-picker" hidden>
+                <span>查看轮次</span>
+                <select id="round-select"></select>
+              </label>
+              <p id="vote-summary" class="vote-summary" hidden></p>
+              <div id="plan-id" class="plan-id"></div>
+              <div id="plan" class="prose"></div>
+              <ul id="vote-list" class="vote-list" hidden></ul>
+              <form id="approve-form" hidden>
+                <p id="approval-clock" class="muted"></p>
+                <label for="executor">指定执行 Agent</label>
+                <select id="executor" required></select>
+                <button type="submit" id="approve-button">开始干活</button>
+              </form>
+              <p class="feedback" id="approval-message" role="status"></p>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="agents-title">
+            <div class="panel-header"><h3 id="agents-title">Agent 进度</h3></div>
+            <div id="agents" class="panel-body agents"></div>
+          </section>
+          <details class="panel task-panel">
+            <summary>任务说明</summary>
+            <div class="panel-body">
+              <p id="task-project" class="project-note muted" hidden></p>
+              <div id="task" class="prose"></div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="stop-dialog" aria-labelledby="stop-title" aria-describedby="stop-detail">
+    <div class="panel-header"><h2 id="stop-title">停止这次协作？</h2></div>
+    <div class="panel-body">
+      <p id="stop-detail"></p>
+      <div id="stop-actions" class="run-actions">
+        <button type="button" class="secondary" id="cancel-stop" autofocus>继续协作</button>
+        <button type="button" class="secondary" id="confirm-stop">确认停止</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="providers-dialog" aria-labelledby="providers-title">
+    <div class="panel-header">
+      <h2 id="providers-title">新建协作</h2>
+      <button class="secondary" type="button" id="close-providers">关闭</button>
+    </div>
+    <form id="launch-form" class="launch-form">
+      <p id="reuse-note" class="muted" hidden></p>
+      <fieldset>
+        <legend>选择本机 Agent（至少两个）</legend>
+        <div class="scan-note">
+          <p class="muted">扫描只检查本机入口和配置。账号登录、模型权限和额度由实际调用时的服务商确认。</p>
+          <button id="scan-providers" type="button" class="secondary">重新扫描</button>
+        </div>
+        <p id="scan-status" class="muted" role="status" hidden></p>
+        <div id="provider-list" class="provider-grid"></div>
+      </fieldset>
+      <label for="launch-title">任务名称</label>
+      <input id="launch-title" type="text" required maxlength="120" placeholder="例如：统一设置页的界面方案">
+      <label for="launch-project">项目文件夹</label>
+      <select id="recent-projects" aria-label="从最近项目选择文件夹" hidden></select>
+      <input id="launch-project" type="text" required placeholder="或粘贴本机项目的完整路径" spellcheck="false" autocomplete="off">
+      <label for="launch-task">任务说明</label>
+      <textarea id="launch-task" required maxlength="12000" rows="4" placeholder="例如：比较两个设置页方案，说明推荐哪一个、原因，以及怎样验收。"></textarea>
+      <label class="mode-option" id="launch-mode"><input id="launch-execute" type="checkbox" checked>达成共识后，等我指定执行 Agent</label>
+      <p id="launch-message" class="muted" role="status"></p>
+      <button id="launch-button" class="primary" type="submit" disabled>开始讨论</button>
+    </form>
+  </dialog>
+</body>
+</html>
